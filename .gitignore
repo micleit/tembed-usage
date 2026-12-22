@@ -1,0 +1,13 @@
+.pio/
+__pycache__/
+*.bin
+*.elf
+*.map
+.DS_Store
+.build.log
+.venv/
+.private/
+*.key
+*.log
+.env
+.env.*
