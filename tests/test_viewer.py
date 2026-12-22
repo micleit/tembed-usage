@@ -59,6 +59,31 @@ class Providers(unittest.TestCase):
         self.assertEqual(row[:6],["Q1","7200","7200","0","Codex","0"])
         self.assertEqual(row[-1],"ff"*27+"47ff00")
 
+    def test_credit_history_survives_restart_and_ignores_topups(self):
+        with TemporaryDirectory() as folder:
+            feed = bridge.Feed(folder)
+            start = bridge.timestamp("2026-12-22T12:00:00-05:00")
+            for i, amount in enumerate(["100.789", "98.789", "208.789", "208.289"]):
+                group = bridge.codex_group({"primary": {"windowDurationMins": 300, "usedPercent": 99},
+                                            "credits": {"balance": amount}}, "test")
+                feed.record(0, [group], start+i*120)
+            self.assertTrue(feed.packet().startswith(b"Q1|"))
+            fields = feed.packet(True).decode().split("|")
+            self.assertEqual(fields[4:8], ["20829","250","-1","1"])
+            self.assertEqual(bridge.Ledger(folder).fields(group)[-1], 250)
+            feed.record(0, [bridge.Group("Codex", balance=1000000, account="other")],start+480)
+            self.assertEqual(feed.ledger.fields(feed.groups[0][0])[1],0)
+
+    def test_credit_average_excludes_partial_day(self):
+        ledger = bridge.Ledger()
+        start = bridge.timestamp("2026-12-22T23:58:00-05:00")
+        for i in range(723):
+            group = bridge.Group("Codex",balance=100000000-i*10000)
+            ledger.update(group,start+120*i)
+        self.assertEqual(ledger.fields(group)[1:4],[2,720,0])
+        self.assertEqual(bridge.balance_of({"unlimited":True}),-2)
+        self.assertEqual(bridge.balance_of({"balance":None}),-1)
+
     def test_endpoint_requires_exact_bearer(self):
         for auth, code in [("",401),("Bearer wrong",401),("Bearer example",200)]:
             handler = object.__new__(bridge.Handler)
