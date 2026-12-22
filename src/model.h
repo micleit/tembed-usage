@@ -16,6 +16,8 @@ struct Group {
 };
 struct Snapshot {
     int64_t now = 0, stamps[2] = {};
+    int64_t balance = -1, spent = -1, average = -1, daily[7] = {};
+    bool partial = false;
     Group groups[7] = {};
     int count = 1;
 };
@@ -47,10 +49,17 @@ struct Reader {
 
     bool parse(Snapshot& output) {
         char* version = field();
-        if (!ok || strcmp(version, "Q1")) return false;
+        if (!ok || (strcmp(version, "Q1") && strcmp(version, "Q2"))) return false;
         Snapshot s;
         s.now = number(1);
         for (auto& stamp : s.stamps) stamp = number(0, s.now + 60);
+        if (!strcmp(version, "Q2")) {
+            s.balance = number(-2, 1000000000000LL);
+            s.spent = number(-1, 1000000000000LL);
+            s.average = number(-1, 1000000000000LL);
+            s.partial = number(0,1);
+            for (auto& day : s.daily) day = number(-1, 1000000000000LL);
+        }
         s.count = 0;
         while (ok && next && s.count < 7) {
             auto& group = s.groups[s.count++];
@@ -79,7 +88,7 @@ struct View {
     int provider = 0, page = 0;
     bool details = false;
     int pages(const Snapshot& data) const {
-        return provider ? (data.count > 1 ? 2 * (data.count - 1) : 1) : 2;
+        return provider ? (data.count > 1 ? 2 * (data.count - 1) : 1) : 3;
     }
     void input(const Snapshot& data, int steps, bool click, bool back) {
         if (back) { details = false; page = 0; return; }

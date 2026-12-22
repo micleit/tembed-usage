@@ -111,6 +111,7 @@ ui::Link fetch() {
     http.setTimeout(8000);
     http.setReuse(false);
     if (!http.begin(client,endpoint)) return ui::Link::Error;
+    http.addHeader("X-Viewer-Version", "2");
     http.addHeader("Authorization", "Bearer " + key);
     int code = http.GET();
     auto state = (code == 401 || code == 403) ? ui::Link::Denied : ui::Link::Error;

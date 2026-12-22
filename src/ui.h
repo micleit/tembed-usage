@@ -121,6 +121,35 @@ inline void trend(Canvas& c, const Group& group, uint16_t col) {
     c.text(12,128,"5h ago",muted,fonts::small);
     right(c,307,128,"Now",muted);
 }
+inline void credits(Canvas& c, const Snapshot& s) {
+    if (s.balance < 0) {
+        center(c,160,70,s.balance == -2 ? "Unlimited credits" : "Credits unavailable",ink,fonts::label);
+        return;
+    }
+    char value[32];
+    auto amount = [&](int64_t cents) {
+        if (cents < 0) return "Learning";
+        snprintf(value,sizeof(value),"%lld.%02lld",(long long)cents/100,(long long)cents%100);
+        return static_cast<const char*>(value);
+    };
+    c.text(12,34,"Credits left",muted,fonts::label);
+    right(c,307,30,amount(s.balance),accent[0],fonts::heading);
+    c.text(12,59,s.partial ? "Today so far*" : "Used today",muted,fonts::small);
+    c.text(168,59,"Daily average",muted,fonts::small);
+    c.text(12,74,amount(s.spent),ink,fonts::label);
+    c.text(168,74,amount(s.average),ink,fonts::label);
+    int64_t peak = 1;
+    for (auto n : s.daily) peak = std::max(peak,n);
+    for (int i=0;i<7;++i) {
+        int x=12+i*43;
+        c.rect(x,124,37,2,track);
+        if (s.daily[i] < 0) continue;
+        int h=2+int(26*s.daily[i]/peak);
+        c.roundRect(x,126-h,37,h,2,i==6 ? accent[0] : muted);
+    }
+    c.text(12,128,"7 days of usage",muted,fonts::small);
+    right(c,307,128,s.partial ? "*Partial day" : "Today",muted);
+}
 inline void render(Canvas& c, const Snapshot& s, const View& v, int64_t now, Link link) {
     c.rect(0,0,320,170,bg);
     c.rect(12,28,296,1,track);
@@ -144,7 +173,8 @@ inline void render(Canvas& c, const Snapshot& s, const View& v, int64_t now, Lin
     if (!ready) {
         center(c,160,62,s.now ? "Quota unavailable" : "Waiting for server",ink,fonts::label);
         center(c,160,90,s.now ? "Check sign-in on new-optiplex" : status[int(link)],muted,fonts::body);
-    } else if (v.page%2) trend(c,s.groups[index],col);
+    } else if (!v.provider && v.page == 2) credits(c,s);
+    else if (v.page%2) trend(c,s.groups[index],col);
     else limits(c,s.groups[index],now,col);
     c.rect(12,146,296,1,track);
     c.text(12,150,"Press to return",muted,fonts::small);
